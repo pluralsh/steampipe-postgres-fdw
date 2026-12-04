@@ -11,6 +11,16 @@ ifeq ($(shell uname), Darwin)
 	PG_LDFLAGS=-framework Foundation -framework AppKit -framework Security
 endif
 
+# Every standalone FDW embeds its own Go runtime and exports its symbols. When
+# PostgreSQL loads a second FDW into the same backend, the dynamic linker would
+# otherwise resolve that runtime's references (for example
+# x_cgo_pthread_key_created) to the first FDW's copies. The second runtime then
+# skips creating its pthread key and writes to key 0, which it does not own.
+# Bind references to the library's own definitions instead.
+ifeq ($(shell uname), Linux)
+	SHLIB_LINK += -Wl,-Bsymbolic
+endif
+
 EXTENSION = steampipe_postgres_fdw
 DATA = steampipe_postgres_fdw--1.0.sql
 
